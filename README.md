@@ -19,7 +19,7 @@ Programa para Windows que analisa as unidades de armazenamento que você escolhe
 
 ## Instalar
 
-Baixe o instalador **[Faxina-Setup-1.0.0.exe](instalador/Faxina-Setup-1.0.0.exe)** (na página do arquivo, clique em *Download raw file*, o ícone de download no canto direito) e execute. A instalação é só para o seu usuário e não pede administrador.
+Baixe o `Faxina-Setup-x.y.z.exe` da [versão mais recente](https://github.com/FabetaGames/FBT-Faxina/releases/latest) e execute. A instalação é só para o seu usuário e não pede administrador.
 
 O programa não tem assinatura digital, então o Windows mostra "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 
