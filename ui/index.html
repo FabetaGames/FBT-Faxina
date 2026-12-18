@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faxina — Limpeza de disco</title>
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#ffffff; --panel2:#f9fbfa; --ink:#14201c; --muted:#5d6b66; --line:#e1e7e4;
+  --accent:#0f7a5c; --accent-ink:#ffffff; --accent-soft:#e3f2ec;
+  --ok:#17845f; --ok-soft:#e1f3ea; --warn:#a66a00; --warn-soft:#fbf0d9; --rev:#b4442b; --rev-soft:#fae6e0;
+  --shadow:0 1px 2px rgba(10,30,20,.06),0 4px 16px rgba(10,30,20,.05);
+  --radius:12px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101614; --panel:#18201d; --panel2:#1c2521; --ink:#e7eeeb; --muted:#93a39d; --line:#2a3531;
+    --accent:#3fbf8f; --accent-ink:#06140e; --accent-soft:#1d3a2f;
+    --ok:#52c995; --ok-soft:#18332a; --warn:#e2b04a; --warn-soft:#382d15; --rev:#ee8a70; --rev-soft:#3b231d;
+    --shadow:0 1px 2px rgba(0,0,0,.3);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:14px;height:64px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:20px;height:20px}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.01em}
+header .sub{color:var(--muted);font-size:13px}
+header .sp{flex:1}
+.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.pill.admin{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:9px;font-weight:550;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{background:var(--panel2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.big{padding:12px 22px;font-size:15px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--panel2);color:var(--ink)}
+main.wrap{padding-top:28px;padding-bottom:120px}
+.view{display:none}.view.on{display:block}
+h2{font-size:22px;margin:4px 0 6px;letter-spacing:-.015em;font-weight:650}
+.lead{color:var(--muted);margin:0 0 22px;max-width:720px}
+.banner{display:flex;gap:12px;align-items:center;background:var(--warn-soft);color:var(--ink);border-radius:var(--radius);padding:12px 16px;margin-bottom:20px}
+.banner b{color:var(--warn)}
+.banner .sp{flex:1}
+/* drives */
+.drives{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:24px}
+.drive{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;box-shadow:var(--shadow);position:relative;user-select:none}
+.drive.sel{border-color:var(--accent);background:linear-gradient(0deg,var(--panel),var(--panel)) padding-box}
+.drive .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.drive .letter{font-size:20px;font-weight:700}
+.drive .name{color:var(--muted);font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.check{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;background:var(--panel)}
+.drive.sel .check{background:var(--accent);border-color:var(--accent)}
+.drive.sel .check::after{content:"";width:9px;height:5px;border:2px solid var(--accent-ink);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.bar{height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar i.hot{background:var(--rev)}
+.bar i.other{background:var(--muted);opacity:.35}
+.drive .nums{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.opts{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:24px;display:flex;flex-wrap:wrap;gap:18px 32px;align-items:center;box-shadow:var(--shadow)}
+.opts label{display:flex;gap:9px;align-items:center;cursor:pointer}
+.opts select{font:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.opts small{color:var(--muted);display:block;font-size:12px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer;margin:0;flex:none}
+/* progress */
+.prog{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:40px;text-align:center;box-shadow:var(--shadow);max-width:760px;margin:30px auto}
+.spinner{width:46px;height:46px;border-radius:50%;border:4px solid var(--accent-soft);border-top-color:var(--accent);animation:spin 1s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog .phase{font-size:18px;font-weight:600;margin-bottom:6px}
+.prog .stats{display:flex;justify-content:center;gap:34px;margin:22px 0}
+.prog .stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.prog .stats span{color:var(--muted);font-size:12.5px}
+.prog .cur{font:12px/1.4 Consolas,"Cascadia Mono",monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-height:17px;margin-bottom:22px}
+.prog .hbar{max-width:420px;margin:0 auto 14px}
+/* summary */
+.summary{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.card .k{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.card .v{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.card.main{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.card.main .k{color:inherit;opacity:.85}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.card.main .d{color:inherit;opacity:.85}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.dot.seguro{background:var(--ok)}.dot.provavel{background:var(--warn)}.dot.revisar{background:var(--rev)}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;padding:7px 14px;border-radius:8px;color:var(--muted);font-weight:550}
+.tabs button.on{background:var(--accent-soft);color:var(--accent)}
+.toolbar .sp{flex:1}
+.chips{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 12px;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.chip.on{border-color:var(--accent);color:var(--ink)}
+/* categories */
+.cat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:12px;box-shadow:var(--shadow);overflow:hidden}
+.cat-h{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;user-select:none}
+.cat-h:hover{background:var(--panel2)}
+.cat-h .t{flex:1;min-width:0}
+.cat-h .t b{font-size:15px;font-weight:600}
+.cat-h .t small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.cat-h .sz{font-weight:650;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.cat-h .sz small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.chev{width:18px;height:18px;color:var(--muted);transition:transform .15s;flex:none}
+.cat.open .chev{transform:rotate(90deg)}
+.cat-b{display:none;border-top:1px solid var(--line)}
+.cat.open .cat-b{display:block}
+.item{display:flex;gap:12px;padding:11px 16px 11px 16px;border-bottom:1px solid var(--line);align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item:hover{background:var(--panel2)}
+.item .cb{padding-top:2px;width:17px;flex:none}
+.item .m{flex:1;min-width:0}
+.item .lbl{font-weight:550;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item .path{font:12px/1.4 Consolas,"Cascadia Mono",monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.item .note{font-size:12.5px;color:var(--muted);margin-top:3px}
+.item .size{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:1px;min-width:74px;text-align:right}
+.item .acts{display:flex;gap:4px;flex:none}
+.ib{border:0;background:transparent;color:var(--muted);width:30px;height:28px;border-radius:7px;display:grid;place-items:center}
+.ib:hover{background:var(--line);color:var(--ink)}
+.ib svg{width:16px;height:16px}
+.badge{font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.badge.seguro{background:var(--ok-soft);color:var(--ok)}
+.badge.provavel{background:var(--warn-soft);color:var(--warn)}
+.badge.revisar{background:var(--rev-soft);color:var(--rev)}
+.badge.adm{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.plist{margin:6px 0 0;padding:0;list-style:none;font:11.5px/1.55 Consolas,"Cascadia Mono",monospace;color:var(--muted);max-height:180px;overflow:auto}
+.plist li{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.plist li span{overflow:hidden;text-overflow:ellipsis}
+.link{border:0;background:none;color:var(--accent);padding:0;font-size:12.5px;font-weight:550}
+.more{padding:10px 16px;text-align:center}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+/* footer */
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.05);display:none}
+.foot.on{display:block}
+.foot .wrap{display:flex;align-items:center;gap:18px;height:76px}
+.foot .tot b{font-size:20px;font-variant-numeric:tabular-nums}
+.foot .tot small{display:block;color:var(--muted);font-size:12.5px}
+.foot .sp{flex:1}
+.foot label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer;max-width:330px}
+/* overview */
+.ov{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.ov h3{margin:0 0 4px;font-size:16px}
+.ov .legend{display:flex;gap:18px;font-size:12.5px;color:var(--muted);margin:10px 0 14px;flex-wrap:wrap}
+.ov .legend span{display:flex;gap:6px;align-items:center}
+.sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+.tree{font-size:13.5px}
+.node{display:grid;grid-template-columns:minmax(0,1fr) 180px 80px 30px;gap:12px;align-items:center;padding:5px 6px;border-radius:7px}
+.node:hover{background:var(--panel2)}
+.node .nm{display:flex;align-items:center;gap:6px;min-width:0}
+.node .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .tg{width:16px;height:16px;border:0;background:none;color:var(--muted);padding:0;display:grid;place-items:center;flex:none}
+.node .tg svg{width:14px;height:14px;transition:transform .15s}
+.node.open > .nm .tg svg{transform:rotate(90deg)}
+.node .s{text-align:right;font-variant-numeric:tabular-nums;font-weight:550}
+.kids{margin-left:22px;display:none}
+.kids.on{display:block}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(5,15,10,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.modal.on{display:flex}
+.dlg{background:var(--panel);border-radius:16px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
+.dlg h3{margin:0 0 6px;font-size:19px}
+.dlg p{color:var(--muted);margin:0 0 14px}
+.dlg .rows{border:1px solid var(--line);border-radius:10px;margin:14px 0}
+.dlg .row{display:flex;justify-content:space-between;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px}
+.dlg .row:last-child{border-bottom:0}
+.dlg .row b{font-variant-numeric:tabular-nums}
+.dlg .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.tip{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--muted);margin-top:10px}
+.big-ok{font-size:34px;font-weight:700;color:var(--ok);letter-spacing:-.02em}
+.toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;display:none;z-index:20}
+.toast.on{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3 11.5 10.5"/><path d="M9.5 9.5l5 5"/><path d="M8.5 10.5 4 15c-1 1-1 3 0 4l1 1c1 1 3 1 4 0l4.5-4.5"/><path d="M6 17.5 7.5 16"/></svg></div>
+    <div><h1>Faxina</h1><div class="sub">Descubra o que dá para apagar sem perder nada importante</div></div>
+    <div class="sp"></div>
+    <span class="pill" id="adminPill"></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- SETUP -->
+  <section class="view" id="vSetup">
+    <div class="banner" id="adminBanner" style="display:none">
+      <div><b>Sem permissão de administrador.</b> Dá para analisar tudo, mas alguns itens do sistema (atualizações do Windows, Temp do sistema) só podem ser limpos como administrador.</div>
+      <div class="sp"></div>
+      <button class="btn" id="btnElevate">Reiniciar como administrador</button>
+    </div>
+    <h2>Quais unidades você quer analisar?</h2>
+    <p class="lead">O Faxina percorre as unidades escolhidas por completo e lista o que pode ser apagado, separado por nível de segurança. Nada é apagado sem você confirmar.</p>
+    <div class="drives" id="drives"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="optDups" checked><span>Procurar arquivos duplicados<small>Compara fotos, vídeos, músicas e documentos idênticos. Deixa a análise mais demorada.</small></span></label>
+      <label><span>Considerar arquivo grande a partir de</span>
+        <select id="optLarge"><option value="500">500 MB</option><option value="1024" selected>1 GB</option><option value="2048">2 GB</option><option value="5120">5 GB</option></select></label>
+    </div>
+    <button class="btn primary big" id="btnScan">Analisar unidades</button>
+  </section>
+
+  <!-- PROGRESS -->
+  <section class="view" id="vProg">
+    <div class="prog">
+      <div class="spinner"></div>
+      <div class="phase" id="pPhase">Preparando…</div>
+      <div style="color:var(--muted)" id="pSub">Isso pode levar alguns minutos em discos grandes.</div>
+      <div class="stats">
+        <div><b id="pFiles">0</b><span>arquivos analisados</span></div>
+        <div><b id="pBytes">0 B</b><span>verificados</span></div>
+        <div><b id="pTime">0:00</b><span>tempo</span></div>
+      </div>
+      <div class="hbar" id="pHash" style="display:none"><div class="bar"><i id="pHashBar" style="width:0"></i></div><div style="font-size:12.5px;color:var(--muted);margin-top:6px" id="pHashTxt"></div></div>
+      <div class="cur" id="pCur"></div>
+      <button class="btn" id="btnCancel">Parar análise</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="view" id="vRes">
+    <div class="banner" id="adminBanner2" style="display:none">
+      <div><b>Itens marcados "admin"</b> só são limpos por completo como administrador.</div>
+      <div class="sp"></div>
+      <button class="btn" id="btnElevate2">Reiniciar como administrador</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="toolbar">
+      <div class="tabs"><button class="on" data-tab="clean">O que dá para apagar</button><button data-tab="ov">Onde está o espaço</button></div>
+      <div class="sp"></div>
+      <div class="chips" id="chips"></div>
+      <button class="btn ghost" id="btnNew">Nova análise</button>
+    </div>
+    <div id="tabClean"><div id="cats"></div></div>
+    <div id="tabOv" style="display:none"></div>
+  </section>
+</main>
+
+<div class="foot" id="foot">
+  <div class="wrap">
+    <div class="tot"><b id="selSize">0 B</b><small id="selCount">nenhum item selecionado</small></div>
+    <div class="sp"></div>
+    <label><input type="checkbox" id="optRecycle" checked> Mandar arquivos pessoais (duplicados, grandes, downloads) para a Lixeira, para poder recuperar</label>
+    <button class="btn primary big" id="btnClean" disabled>Limpar selecionados</button>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN = new URLSearchParams(location.search).get('t');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, body){
+  const r = await fetch('/api/' + path, {method: body === undefined ? 'GET' : 'POST',
+    headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.text()).trim() || r.statusText);
+  return r.json();
+}
+function fmt(b){
+  if (!b || b < 0) return '0 B';
+  const u = ['B','KB','MB','GB','TB']; let i = 0;
+  while (b >= 1024 && i < 4){ b /= 1024; i++; }
+  return b.toLocaleString('pt-BR', {maximumFractionDigits: (i >= 3 && b < 100) ? 1 : 0}) + ' ' + u[i];
+}
+const num = n => (n || 0).toLocaleString('pt-BR');
+function dur(s){ s = Math.round(s || 0); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3500); }
+function show(id){ document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); $('#foot').classList.toggle('on', id === 'vRes' && tab === 'clean'); }
+
+const ICON = {
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>',
+  chevS: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+};
+
+const CATS = {
+  recycle:   ['Lixeira', 'Arquivos que você já apagou, mas que ainda ocupam espaço.'],
+  temp:      ['Arquivos temporários', 'Sobras de instalações e programas. O Windows e os apps recriam o que precisarem.'],
+  browser:   ['Cache dos navegadores', 'Cópias de páginas e imagens para abrir sites mais rápido. Não apaga senhas, favoritos nem histórico.'],
+  appcache:  ['Cache de aplicativos', 'Discord, VS Code, Steam, placa de vídeo, miniaturas… Tudo é recriado automaticamente.'],
+  system:    ['Sistema Windows', 'Atualizações já instaladas, relatórios de erro e sobras de versões antigas do Windows.'],
+  dumps:     ['Relatórios de travamento', 'Despejos de memória criados quando algo trava. Só servem para diagnóstico.'],
+  media:     ['Cache de edição de vídeo', 'Caches e proxies do DaVinci Resolve e da Adobe. Feche o editor antes de limpar.'],
+  devcache:  ['Cache de programação', 'Pacotes baixados por npm, pip, NuGet, Gradle, Go… São baixados de novo quando precisar.'],
+  devjunk:   ['Projetos de programação', 'Pastas node_modules e caches do Python que podem ser recriados.'],
+  logs:      ['Logs grandes', 'Arquivos de registro que só servem para diagnóstico.'],
+  downloads: ['Downloads antigos', 'Instaladores e compactados baixados há mais de 30 dias e downloads que não terminaram.'],
+  duplicates:['Arquivos duplicados', 'Cópias idênticas de outro arquivo. A original fica; confira antes de apagar as cópias.'],
+  large:     ['Arquivos grandes', 'Seus maiores arquivos. Não quer dizer que sejam lixo — só você sabe se ainda precisa.'],
+};
+const SAFE = {seguro: 'Seguro', provavel: 'Provavelmente seguro', revisar: 'Revise antes'};
+const SAFE_DESC = {
+  seguro: 'Caches e temporários que os programas recriam sozinhos.',
+  provavel: 'Normalmente pode apagar, mas dê uma olhada (instaladores antigos, caches que serão baixados de novo).',
+  revisar: 'Arquivos pessoais grandes ou duplicados. Só você sabe se precisa.',
+};
+
+let info = null, drives = [], selDrives = new Set(), items = [], byId = new Map(), overview = [];
+let sel = new Set(), filter = 'all', tab = 'clean', openCats = new Set(), shown = {}, openPaths = new Set();
+
+async function init(){
+  try { info = await api('info'); } catch(e){ document.body.innerHTML = '<p style="padding:40px">Não foi possível conectar ao Faxina. Feche esta janela e abra o programa de novo.</p>'; return; }
+  drives = info.drives || [];
+  const pill = $('#adminPill');
+  pill.textContent = info.admin ? 'Administrador' : 'Usuário comum';
+  pill.classList.toggle('admin', info.admin);
+  $('#adminBanner').style.display = info.admin ? 'none' : 'flex';
+  drives.forEach(d => { if (d.system) selDrives.add(d.root); });
+  if (!selDrives.size && drives[0]) selDrives.add(drives[0].root);
+  renderDrives();
+  setInterval(() => api('ping', {}).catch(() => {}), 15000);
+  const st = await api('status');
+  if (st.state === 'scanning') { show('vProg'); poll(); }
+  else if (st.state === 'done' || st.state === 'cleaning') { await loadResults(); if (st.state === 'cleaning') pollClean(); }
+  else show('vSetup');
+}
+
+function renderDrives(){
+  $('#drives').innerHTML = drives.map(d => {
+    const used = d.total - d.free, pct = d.total ? used / d.total * 100 : 0;
+    return `<div class="drive ${selDrives.has(d.root) ? 'sel' : ''}" data-root="${esc(d.root)}">
+      <div class="top"><span class="letter">${esc(d.root.replace(/\\$/, ''))}</span><span class="name">${esc(d.label)}</span>${d.system ? '<span class="tag">Sistema</span>' : ''}<span class="check"></span></div>
+      <div class="bar"><i class="${pct > 90 ? 'hot' : ''}" style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="nums"><span>${fmt(d.free)} livres</span><span>de ${fmt(d.total)}</span></div></div>`;
+  }).join('') || '<div class="empty">Nenhuma unidade encontrada.</div>';
+  $('#btnScan').disabled = !selDrives.size;
+}
+$('#drives').addEventListener('click', e => {
+  const d = e.target.closest('.drive'); if (!d) return;
+  const r = d.dataset.root; selDrives.has(r) ? selDrives.delete(r) : selDrives.add(r); renderDrives();
+});
+
+$('#btnScan').onclick = async () => {
+  try {
+    await api('scan', {drives: [...selDrives], dups: $('#optDups').checked, largeMB: +$('#optLarge').value});
+    sel.clear(); openCats.clear(); shown = {};
+    show('vProg'); poll();
+  } catch(e){ toast(e.message); }
+};
+$('#btnCancel').onclick = () => { api('cancel', {}); $('#pPhase').textContent = 'Parando…'; };
+
+async function poll(){
+  let st;
+  try { st = await api('status'); } catch(e){ setTimeout(poll, 1000); return; }
+  if (st.state !== 'scanning'){ await loadResults(true); return; }
+  $('#pPhase').textContent = st.phase || 'Analisando…';
+  $('#pFiles').textContent = num(st.files);
+  $('#pBytes').textContent = fmt(st.bytes);
+  $('#pTime').textContent = dur(st.elapsed);
+  $('#pCur').textContent = st.current || '';
+  const hashing = st.hashTotal > 0 && /duplicad/i.test(st.phase || '');
+  $('#pHash').style.display = hashing ? 'block' : 'none';
+  if (hashing){
+    const p = Math.min(100, st.hashDone / st.hashTotal * 100);
+    $('#pHashBar').style.width = p.toFixed(1) + '%';
+    $('#pHashTxt').textContent = `Comparando conteúdo: ${fmt(st.hashDone)} de ${fmt(st.hashTotal)}`;
+  }
+  setTimeout(poll, 500);
+}
+
+async function loadResults(fresh){
+  const r = await api('results');
+  items = r.items || []; overview = r.overview || [];
+  byId = new Map(items.map(i => [i.id, i]));
+  if (fresh){
+    sel = new Set(items.filter(i => i.safety === 'seguro' && i.action !== 'tool').map(i => i.id));
+    if (r.cancelled) toast('Análise interrompida — os resultados podem estar incompletos.');
+  } else {
+    sel = new Set([...sel].filter(id => byId.has(id)));
+  }
+  $('#adminBanner2').style.display = (!info.admin && items.some(i => i.admin && i.action !== 'tool')) ? 'flex' : 'none';
+  show('vRes'); renderAll();
+}
+
+function renderAll(){ renderSummary(); renderChips(); renderCats(); renderOverview(); updateFoot(); }
+
+function totals(){
+  const t = {seguro: 0, provavel: 0, revisar: 0, n: {seguro: 0, provavel: 0, revisar: 0}};
+  for (const i of items) if (i.action !== 'tool' && t[i.safety] !== undefined){ t[i.safety] += i.size; t.n[i.safety]++; }
+  return t;
+}
+function renderSummary(){
+  const t = totals();
+  $('#summary').innerHTML = `
+    <div class="card main"><div class="k"><span class="dot" style="background:currentColor"></span>Pode apagar com segurança</div><div class="v">${fmt(t.seguro)}</div><div class="d">${num(t.n.seguro)} itens · ${SAFE_DESC.seguro}</div></div>
+    <div class="card"><div class="k"><span class="dot provavel"></span>Provavelmente seguro</div><div class="v">${fmt(t.provavel)}</div><div class="d">${num(t.n.provavel)} itens · dê uma olhada antes</div></div>
+    <div class="card"><div class="k"><span class="dot revisar"></span>Revise antes</div><div class="v">${fmt(t.revisar)}</div><div class="d">${num(t.n.revisar)} itens · arquivos pessoais</div></div>`;
+}
+function renderChips(){
+  const opts = [['all','Todos'], ['seguro','Seguro'], ['provavel','Provável'], ['revisar','Revisar']];
+  $('#chips').innerHTML = opts.map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-f="${k}">${k !== 'all' ? `<span class="dot ${k}"></span>` : ''}${l}</button>`).join('');
+  $('#chips').style.display = tab === 'clean' ? 'flex' : 'none';
+}
+$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; filter = c.dataset.f; renderChips(); renderCats(); });
+
+const visible = i => filter === 'all' || i.safety === filter;
+const selectable = i => i.action !== 'tool';
+
+function renderCats(){
+  const groups = {};
+  for (const i of items) if (visible(i)) (groups[i.cat] ||= []).push(i);
+  const keys = Object.keys(CATS).filter(k => groups[k]);
+  if (!keys.length){ $('#cats').innerHTML = '<div class="empty">Nada encontrado com este filtro. 🎉</div>'; return; }
+  $('#cats').innerHTML = keys.map(k => catHTML(k, groups[k])).join('');
+  document.querySelectorAll('.cat-h input').forEach(cb => {
+    const list = groups[cb.dataset.cat].filter(selectable);
+    const n = list.filter(i => sel.has(i.id)).length;
+    cb.checked = n > 0 && n === list.length; cb.indeterminate = n > 0 && n < list.length;
+    cb.disabled = !list.length;
+  });
+}
+function catHTML(k, list){
+  const [name, desc] = CATS[k];
+  const size = list.reduce((a, i) => a + i.size, 0);
+  const lim = shown[k] || 120;
+  const body = openCats.has(k) ? list.slice(0, lim).map(itemHTML).join('') +
+    (list.length > lim ? `<div class="more"><button class="btn" data-more="${k}">Mostrar mais ${num(Math.min(200, list.length - lim))} de ${num(list.length - lim)}</button></div>` : '') : '';
+  return `<div class="cat ${openCats.has(k) ? 'open' : ''}" data-cat="${k}">
+    <div class="cat-h"><input type="checkbox" data-cat="${k}" title="Selecionar todos">
+      <div class="t"><b>${name}</b><small>${desc}</small></div>
+      <div class="sz">${fmt(size)}<small>${num(list.length)} ${list.length === 1 ? 'item' : 'itens'}</small></div>${ICON.chev}</div>
+    <div class="cat-b">${body}</div></div>`;
+}
+function itemHTML(i){
+  const multi = i.paths && i.paths.length > 1;
+  const pathOpen = openPaths.has(i.id);
+  let extra = '';
+  if (multi){
+    extra = `<div><button class="link" data-paths="${i.id}">${pathOpen ? 'Ocultar locais' : `Ver os ${num(i.paths.length)} locais`}</button></div>`;
+    if (pathOpen) extra += `<ul class="plist">${i.paths.slice(0, 300).map((p, x) => `<li><button class="ib" data-open="${i.id}" data-idx="${x}" title="Abrir no Explorador">${ICON.folder}</button><span title="${esc(p)}">${esc(p)}</span></li>`).join('')}${i.paths.length > 300 ? `<li>… e mais ${num(i.paths.length - 300)}</li>` : ''}</ul>`;
+  }
+  const tool = i.action === 'tool';
+  const toolLbl = {cleanmgr: 'Abrir Limpeza de Disco', hibernate: 'Desativar hibernação', dism: 'Executar limpeza'}[i.tool] || 'Abrir';
+  return `<div class="item" data-id="${i.id}">
+    <div class="cb">${tool ? '' : `<input type="checkbox" class="isel" data-id="${i.id}" ${sel.has(i.id) ? 'checked' : ''}>`}</div>
+    <div class="m">
+      <div class="lbl">${esc(i.label)} <span class="badge ${i.safety}">${SAFE[i.safety]}</span>${i.admin && !info.admin ? '<span class="badge adm" title="Precisa de permissão de administrador para limpar tudo">admin</span>' : ''}</div>
+      ${multi ? '' : `<div class="path" title="${esc(i.path)}">${esc(i.path)}</div>`}
+      ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
+      ${extra}
+      ${tool ? `<div style="margin-top:8px"><button class="btn" data-tool="${i.id}">${toolLbl}</button></div>` : ''}
+    </div>
+    <div class="size">${tool && !i.size ? '—' : fmt(i.size)}</div>
+    <div class="acts">${multi || i.action === 'emptybin' || i.tool === 'dism' ? '' : `<button class="ib" data-open="${i.id}" data-idx="-1" title="Mostrar no Explorador">${ICON.folder}</button>`}</div>
+  </div>`;
+}
+
+$('#cats').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.matches('.cat-h input')){
+    const k = t.dataset.cat;
+    const list = items.filter(i => i.cat === k && visible(i) && selectable(i));
+    list.forEach(i => t.checked ? sel.add(i.id) : sel.delete(i.id));
+    renderCats(); updateFoot(); return;
+  }
+  if (t.matches('.isel')){ const id = +t.dataset.id; t.checked ? sel.add(id) : sel.delete(id); updateCatBoxes(); updateFoot(); return; }
+  const more = t.closest('[data-more]');
+  if (more){ const k = more.dataset.more; shown[k] = (shown[k] || 120) + 200; renderCats(); return; }
+  const op = t.closest('[data-open]');
+  if (op){ api('open', {id: +op.dataset.open, idx: +op.dataset.idx}).catch(err => toast(err.message)); return; }
+  const pt = t.closest('[data-paths]');
+  if (pt){ const id = +pt.dataset.paths; openPaths.has(id) ? openPaths.delete(id) : openPaths.add(id); renderCats(); return; }
+  const tl = t.closest('[data-tool]');
+  if (tl){ try { await api('tool', {id: +tl.dataset.tool}); toast('Ferramenta aberta. Se o Windows pedir permissão, confirme.'); } catch(err){ toast(err.message); } return; }
+  const h = t.closest('.cat-h');
+  if (h){ const k = h.parentElement.dataset.cat; openCats.has(k) ? openCats.delete(k) : openCats.add(k); renderCats(); }
+});
+function updateCatBoxes(){
+  document.querySelectorAll('.cat-h input').forEach(cb => {
+    const list = items.filter(i => i.cat === cb.dataset.cat && visible(i) && selectable(i));
+    const n = list.filter(i => sel.has(i.id)).length;
+    cb.checked = n > 0 && n === list.length; cb.indeterminate = n > 0 && n < list.length;
+  });
+}
+function updateFoot(){
+  let s = 0, n = 0;
+  for (const id of sel){ const i = byId.get(id); if (i){ s += i.size; n++; } }
+  $('#selSize').textContent = fmt(s);
+  $('#selCount').textContent = n ? `${num(n)} ${n === 1 ? 'item selecionado' : 'itens selecionados'}` : 'nenhum item selecionado';
+  $('#btnClean').disabled = !n;
+}
+
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('#tabClean').style.display = tab === 'clean' ? 'block' : 'none';
+  $('#tabOv').style.display = tab === 'ov' ? 'block' : 'none';
+  $('#foot').classList.toggle('on', tab === 'clean');
+  renderChips();
+});
+
+function renderOverview(){
+  $('#tabOv').innerHTML = overview.map(o => {
+    const d = o.drive, used = d.total - d.free, other = Math.max(0, used - o.counted);
+    const p = x => (d.total ? x / d.total * 100 : 0).toFixed(2);
+    const nodes = (o.nodes || []).map(n => nodeHTML(n, o.counted || 1)).join('');
+    return `<div class="ov"><h3>${esc(d.root.replace(/\\$/, ''))} — ${esc(d.label)}</h3>
+      <div style="color:var(--muted);font-size:13px">${fmt(used)} usados de ${fmt(d.total)} · ${num(o.files)} arquivos analisados</div>
+      <div class="legend"><span><i class="sq" style="background:var(--accent)"></i>Arquivos analisados ${fmt(o.counted)}</span><span><i class="sq" style="background:var(--muted);opacity:.35"></i>Windows, sistema e áreas protegidas ${fmt(other)}</span><span><i class="sq" style="border:1px solid var(--line)"></i>Livre ${fmt(d.free)}</span></div>
+      <div class="bar" style="height:12px;margin-bottom:14px"><i style="width:${p(o.counted)}%"></i><i class="other" style="width:${p(other)}%"></i></div>
+      <div class="tree">${nodes || '<div class="empty">Nenhuma pasta grande.</div>'}</div></div>`;
+  }).join('');
+}
+function nodeHTML(n, total){
+  const kids = n.children && n.children.length;
+  const pct = Math.min(100, n.size / total * 100);
+  return `<div class="node" data-path="${esc(n.path)}"><div class="nm">${kids ? `<button class="tg">${ICON.chevS}</button>` : '<span style="width:16px"></span>'}<span title="${esc(n.path)}">${esc(n.name)}</span></div>
+    <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><div class="s">${fmt(n.size)}</div><div></div></div>
+    ${kids ? `<div class="kids">${n.children.map(c => nodeHTML(c, total)).join('')}</div>` : ''}`;
+}
+$('#tabOv').addEventListener('click', e => {
+  const node = e.target.closest('.node'); if (!node) return;
+  const kids = node.nextElementSibling;
+  if (kids && kids.classList.contains('kids')){ kids.classList.toggle('on'); node.classList.toggle('open'); }
+});
+
+$('#btnNew').onclick = () => { show('vSetup'); };
+
+function modal(html){ $('#dlg').innerHTML = html; $('#modal').classList.add('on'); }
+function closeModal(){ $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
+
+$('#btnClean').onclick = () => {
+  const recycle = $('#optRecycle').checked;
+  const per = {}; let total = 0, personal = 0, browsers = false, apps = false;
+  for (const id of sel){
+    const i = byId.get(id); if (!i) continue;
+    per[i.cat] = (per[i.cat] || 0) + i.size; total += i.size;
+    if (i.action === 'recycle') personal += i.size;
+    if (i.cat === 'browser') browsers = true;
+    if (i.cat === 'appcache' || i.cat === 'media') apps = true;
+  }
+  const rows = Object.keys(CATS).filter(k => per[k]).map(k => `<div class="row"><span>${CATS[k][0]}</span><b>${fmt(per[k])}</b></div>`).join('');
+  modal(`<h3>Limpar ${fmt(total)}?</h3>
+    <p>Confira o resumo do que será removido:</p>
+    <div class="rows">${rows}</div>
+    ${personal ? `<div class="tip">${recycle ? `${fmt(personal)} em arquivos pessoais vão para a <b>Lixeira</b> — dá para recuperar. O espaço só é liberado quando você esvaziar a Lixeira.` : `<b style="color:var(--rev)">${fmt(personal)} em arquivos pessoais serão apagados permanentemente.</b>`}</div>` : ''}
+    ${browsers || apps ? `<div class="tip">Feche ${browsers ? 'os navegadores' : ''}${browsers && apps ? ' e ' : ''}${apps ? 'os programas listados' : ''} antes de continuar. Arquivos em uso são pulados.</div>` : ''}
+    <div class="acts"><button class="btn" data-close>Cancelar</button><button class="btn primary" id="go">Limpar agora</button></div>`);
+  $('#go').onclick = async () => {
+    try { await api('clean', {ids: [...sel], recycle}); pollClean(); }
+    catch(e){ closeModal(); toast(e.message); }
+  };
+};
+
+async function pollClean(){
+  let st;
+  try { st = await api('status'); } catch(e){ setTimeout(pollClean, 800); return; }
+  const c = st.clean || {};
+  if (!c.finished){
+    modal(`<h3>Limpando…</h3><p>${esc(c.current || '')}</p>
+      <div class="bar" style="height:10px"><i style="width:${c.total ? (c.done / c.total * 100).toFixed(1) : 0}%"></i></div>
+      <p style="margin-top:10px">${num(c.done)} de ${num(c.total)} itens · ${fmt(c.freed)} liberados</p>`);
+    setTimeout(pollClean, 500); return;
+  }
+  await loadResults(false);
+  const fails = c.failed || [];
+  modal(`<h3>Pronto!</h3>
+    <div class="big-ok">${fmt(c.freed)} liberados</div>
+    ${c.moved ? `<p style="margin-top:8px">${fmt(c.moved)} foram para a Lixeira. Esvazie a Lixeira (está na lista) quando tiver certeza.</p>` : ''}
+    ${fails.length ? `<div class="tip"><b>Algumas coisas não puderam ser removidas por completo:</b><ul style="margin:6px 0 0;padding-left:18px">${fails.slice(0, 12).map(f => `<li>${esc(f.label)}: ${esc(f.msg)}</li>`).join('')}</ul>${fails.length > 12 ? `<div>… e mais ${fails.length - 12}</div>` : ''}</div>` : ''}
+    <div class="acts"><button class="btn primary" data-close>OK</button></div>`);
+}
+
+async function elevate(){
+  try { await api('elevate', {}); document.body.innerHTML = '<p style="padding:40px;font-size:15px">Reiniciando como administrador… Confirme a pergunta do Windows. Esta janela vai fechar.</p>'; }
+  catch(e){ toast(e.message); }
+}
+$('#btnElevate').onclick = elevate;
+$('#btnElevate2').onclick = elevate;
+
+init();
+</script>
+</body>
+</html>
